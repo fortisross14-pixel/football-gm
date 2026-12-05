@@ -649,7 +649,7 @@ export function applyMatch(state, match, userSide, opponent, rewards, seed, game
       const p = team.players[id];
       return { id, name: p.card.name, pos: p.card.pos, goals: p.goals, rating: p.rating || 6, cs: p.card.pos === 'GK' && conceded === 0 && (p.minutes ?? 90) >= 45, motm: id === motmId };
     });
-    const statsArgs = { world: next.world, poolById: POOL_BY_ID, homeId, awayId, score: match.score, goals: goalsFromMatch(match), detail: { side: userSide, lines }, userClubId: next.club.id, userName: next.coaches.coach?.name || next.gmName || 'You' };
+    const statsArgs = { world: next.world, poolById: POOL_BY_ID, homeId, awayId, score: match.score, goals: goalsFromMatch(match), detail: { side: userSide, lines }, motmId: match.result.motm?.playerId || null, userClubId: next.club.id, userName: next.coaches.coach?.name || next.gmName || 'You' };
     if (slot === 'L') {
       advanceConstructionInto(next); // building works: one league matchday of work
       recordStats(next.stats, { ...statsArgs, comp: `L:${next.club.divisionId}` });

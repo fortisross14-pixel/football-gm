@@ -19,6 +19,7 @@ import { overall, autoArrange, FORMATIONS, slotFit } from '../src/engine/cards.j
 import { PACKS } from '../src/engine/packs.js';
 import { OFFSEASON_CARDS, OFFSEASON_IDS, TIERS, MARKET_WEIGHTS } from '../src/data/offseason.js';
 import { makeRng } from '../src/engine/rng.js';
+import { playerBoard } from '../src/engine/statsbook.js';
 import { DIVISION_BY_ID, TOP_CLUBS } from '../src/data/world/structure.js';
 import { CONTINENTS } from '../src/engine/competitions.js';
 import { requiredReputation } from '../src/engine/career.js';
@@ -318,7 +319,7 @@ function playNext(state, seed, stats) {
 const stats = {
   packs: {}, pulls: {}, goals: 0, matches: 0, byComp: {}, clubPacks: {}, clubPicks: {},
   upsets: { underdog: { n: 0, w: 0, d: 0 }, favourite: { n: 0, w: 0, d: 0 } },
-  bySeason: Array.from({ length: SEASONS }, () => ({ level: [], pos: [], coinsIn: [], strengthGap: [], rep: [], areas: [], plays: [], retired: 0, trophies: 0, continental: 0, cats: {}, spent: {}, verdicts: {}, choice: 0, gate: 0, oldGate: 0, crowd: 0, cap: 0, homeGames: 0, sq: { rare: [], epic: [], legend: [] }, top7: [], bought: {}, topClub: 0, golden: 0, champ: 0, best: [], mine: [], gf: [], gfRest: [] })),
+  bySeason: Array.from({ length: SEASONS }, () => ({ level: [], pos: [], coinsIn: [], strengthGap: [], rep: [], areas: [], plays: [], retired: 0, trophies: 0, continental: 0, cats: {}, spent: {}, verdicts: {}, choice: 0, gate: 0, oldGate: 0, crowd: 0, cap: 0, homeGames: 0, sq: { rare: [], epic: [], legend: [] }, top7: [], bought: {}, topClub: 0, golden: 0, champ: 0, best: [], mine: [], gf: [], gfRest: [], boards: { rating: 0, motm: 0, cs: 0 }, awards: { best: 0, scorer: 0, gk: 0, young: 0 } })),
   redraws: 0, traits: {},
   firstD2: [], firstD1: [], firstContinental: [], topClub: [], sacked: 0, moves: 0,
   worldNamed: [], contWinners: {}, cardSeasons: [],
@@ -358,6 +359,11 @@ for (let c = 0; c < CAREERS; c += 1) {
     if (sum.position === 1) row.champ += 1;
     row.best.push(race[0]?.goals || 0);
     row.mine.push(race.find((r) => r.clubId === s.club.id)?.goals || 0);
+    // Other league boards (STATS=on): is the leader one of yours?
+    if (s.stats) for (const key of ['rating', 'motm', 'cs']) {
+      const lead = playerBoard(s.stats.season, { filter: (c) => c === `L:${s.club.divisionId}`, key, minApps: 8, limit: 1 })[0];
+      if (lead?.clubId === s.club.id) row.boards[key] += 1;
+    }
     row.gf.push(sum.table.find((r) => r.id === s.club.id).gf);
     row.gfRest.push(avg(sum.table.filter((r) => r.id !== s.club.id).map((r) => r.gf)));
     // Squad quality: how many Rare / Epic / Legend cards the user owns at season end.
@@ -381,7 +387,9 @@ for (let c = 0; c < CAREERS; c += 1) {
       const w = s.season.comps.continental[k].winner;
       if (w) stats.contWinners[w] = (stats.contWinners[w] || 0) + 1;
     }
+    const mineIds = new Set(s.squad.map((c) => c.id));
     s = closeSeason(s, seed++);
+    { const a = s.awards?.at(-1); if (a) for (const k of ['best', 'scorer', 'gk', 'young']) if (a[k] && mineIds.has(a[k].id)) row.awards[k] += 1; }
     row.retired += s.hallOfFame.length - hof;
     for (const h of s.hallOfFame.slice(hof)) if (firstSeen.has(h.card.id)) stats.cardSeasons.push(y - firstSeen.get(h.card.id) + 1);
     row.rep.push(s.gm.reputation);
@@ -425,6 +433,9 @@ stats.bySeason.forEach((r, i) => console.log(`  ${String(i + 1).padStart(2)}   R
 console.log('Scorer race by season: seasons with the league top scorer / league titles · top scorer goals · your best · your goals vs the other clubs');
 stats.bySeason.forEach((r, i) => console.log(`  ${String(i + 1).padStart(2)}   ${r.golden}/${CAREERS} · ${r.champ}/${CAREERS} · ${f1(avg(r.best))} · ${f1(avg(r.mine))} · ${f1(avg(r.gf))} vs ${f1(avg(r.gfRest))}`));
 console.log(`  all: top scorer in ${stats.bySeason.reduce((a, r) => a + r.golden, 0)} of ${CAREERS * SEASONS} seasons, champions in ${stats.bySeason.reduce((a, r) => a + r.champ, 0)}`);
+{ const tot = (f) => stats.bySeason.reduce((a, r) => a + f(r), 0); const n = CAREERS * SEASONS;
+console.log(`League leaders from your club (STATS=on), of ${n} seasons: best rated ${tot((r) => r.boards.rating)} · most MVPs ${tot((r) => r.boards.motm)} · clean sheets ${tot((r) => r.boards.cs)}`);
+console.log(`World awards won by your players, of ${n}: Best Player ${tot((r) => r.awards.best)} · Top Scorer ${tot((r) => r.awards.scorer)} · Best GK ${tot((r) => r.awards.gk)} · Young ${tot((r) => r.awards.young)}`); }
 console.log(`Club area levels (sum of all 10 areas, end of season): ${stats.bySeason.map((r) => f1(avg(r.areas))).join(' · ')}`);
 console.log(`Card plays used per season (summer + season): ${stats.bySeason.map((r) => f1(avg(r.plays))).join(' · ')}`);
 for (const i of [0, Math.floor(SEASONS / 2), SEASONS - 1]) {

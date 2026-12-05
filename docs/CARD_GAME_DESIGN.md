@@ -3,6 +3,16 @@
 > Replaces the old management-sim design (`GAME_DESIGN_DOCUMENT.md`), which is kept for reference only.
 > Language: English. Platform: web (React + Vite), mobile-first.
 
+**Changes in v2.7 (fair awards, full names, where a card comes from)**
+
+- **One rating scale:** quick-simmed players are rated with the match engine's formula (goals, assists, result, clean sheets, goals conceded) plus a small quality edge (`qualityRating`, OVR 70 neutral) that the engine now uses too. Quick sims hand out assists.
+- **A man of the match every game** (before, AI games gave one only for a 7.6+), and rival clubs' generic keepers count for clean sheets.
+- **Stars score:** quick-sim shooter weight is `(att/60)^2.2`, so a Legend striker takes far more of his club's goals than a squad player. Main man × 1.1, form spread 0.22.
+- **Yearly awards:** Best Player, Best Goalkeeper and Best Young Player go to carded players or your own, never to a rival's generic squad player.
+- **Names:** generic players have a first name and a surname.
+- **Pack opening:** each player card shows "Signing from <club>", "Free agent" or "From your academy".
+- `career-sim` with `STATS=on` (8 × 8): league top scorer 21 of 64 seasons, most MVPs 26, clean sheets 16, best rated 41, with 40 league titles.
+
 **Changes in v2.6 (signing pack, Champions screen, a real scorer race)**
 
 - **Signing pack:** accepting a job opens a welcome pack at once: Bronze (level-3 club), Silver (level 2), Gold (level 1, the giants included). `signingPackFor` in `src/state/club.js`.

@@ -132,8 +132,9 @@ const QUICK_GOALS = 1.8; // per side between equal teams (1.6 before v2.6; the f
 //   - the main man: each club's best finisher also takes the penalties and free kicks;
 //   - form: every player has a better or worse year in front of goal (fixed for the season).
 const SHOOTER_WEIGHT = { GK: 0, DEF: 0.4, MID: 1.4, FWD: 3 };
-const MAIN_MAN = 1.15;
-const FORM_SPREAD = 0.3;
+const MAIN_MAN = 1.1;
+const STAR_POWER = 2.2;
+const FORM_SPREAD = 0.22;
 export function seasonForm(id, year) {
   const u = (k) => (hashId(`${id}:${year}:${k}`) % 10007) / 10007;
   return Math.exp(FORM_SPREAD * (u(1) + u(2) + u(3) - 1.5) * 2);
@@ -145,7 +146,8 @@ function shootersOf(world, club, poolById) {
   let list = shooterCache.get(lineup);
   if (!list) {
     const slots = FORMATIONS[club.formation];
-    list = lineup.map((card, i) => ({ card, w: SHOOTER_WEIGHT[slots[i].pos] * card.att * slotFit(card.pos, slots[i].pos) * seasonForm(card.id, year) })).filter((s) => s.w > 0);
+    // Quality counts more than in a straight line: a Legend striker takes far more of his club's goals than a squad player.
+    list = lineup.map((card, i) => ({ card, pos: slots[i].pos, w: SHOOTER_WEIGHT[slots[i].pos] * 60 * (card.att / 60) ** STAR_POWER * slotFit(card.pos, slots[i].pos) * seasonForm(card.id, year) })).filter((s) => s.w > 0);
     const main = list.reduce((b, s) => (!b || s.w > b.w ? s : b), null);
     if (main) main.w *= MAIN_MAN;
     shooterCache.set(lineup, list);
@@ -187,7 +189,10 @@ export function quickResult(world, homeId, awayId, poolById, rng, neutral = fals
     const shooters = shootersOf(world, club, poolById);
     for (let i = 0; i < score[side]; i += 1) {
       const s = shooters.length ? rng.weighted(shooters, (x) => x.w) : null;
-      goals.push(s ? { side, playerId: s.card.id, name: s.card.name } : { side, playerId: null });
+      // Three goals in four have an assist, midfielders most (as in the match engine).
+      const mates = s && rng.next() < 0.75 ? shooters.filter((x) => x !== s) : [];
+      const pass = mates.length ? rng.weighted(mates, (x) => (x.pos === 'MID' ? 2 : 1) * x.card.att) : null;
+      goals.push(s ? { side, playerId: s.card.id, name: s.card.name, assistId: pass?.card.id || null } : { side, playerId: null });
     }
   });
   return { score, goals };

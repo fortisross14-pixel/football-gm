@@ -13,6 +13,16 @@ export const SURNAMES = [
   'Barros', 'Pinto', 'Acosta', 'Medina', 'Aguilar', 'Salah', 'Adeyemi', 'Tanaka', 'Park', 'Benali', 'Toure', 'Kaya',
 ];
 
+// First names, so two generic players rarely share a full name ("Yilmaz" at two clubs before v2.7).
+export const FIRST_NAMES = [
+  'Marco', 'Luis', 'Jonas', 'Pablo', 'Mateo', 'Hugo', 'Leon', 'Nico', 'Dario', 'Emil', 'Tomás', 'Rafa', 'Ivan', 'Milan',
+  'Yusuf', 'Kenji', 'Min-jun', 'Kofi', 'Amadou', 'Omar', 'Diego', 'Bruno', 'Felipe', 'Andrés', 'Sergio', 'Julien',
+  'Théo', 'Lukas', 'Finn', 'Sven', 'Erik', 'Joao', 'Tiago', 'Rui', 'Enzo', 'Franco', 'Gabriel', 'Samuel', 'Daniel',
+  'Adrián', 'Carlos', 'Javi', 'Iker', 'Pedro', 'Álvaro', 'Víctor', 'Simon', 'Noah', 'Elias', 'Aaron', 'Karim', 'Ismael',
+  'Moussa', 'Sadio', 'Hiro', 'Ren', 'Jae', 'Emre', 'Can', 'Stefan', 'Luka', 'Petar', 'Marek', 'Jan', 'Oskar', 'Anton',
+];
+const fullName = (first, surname) => `${first} ${surname}`;
+
 const STAT_SHAPE = {
   GK: { att: -38, def: 3, phy: -5 },
   DEF: { att: -16, def: 4, phy: 1 },
@@ -38,6 +48,7 @@ export function genericName(rng, used = new Set()) {
   used.add(name);
   return name;
 }
+const genericFullName = (rng, used) => { const surname = genericName(rng, used); return fullName(rng.pick(FIRST_NAMES), surname); };
 
 // nation is optional: generic cards carry none unless the caller passes one (no flag shown).
 export function makeGenericCard(rng, { id, pos, rating, rarity: given, used, nation }) {
@@ -48,7 +59,7 @@ export function makeGenericCard(rng, { id, pos, rating, rarity: given, used, nat
     const spread = () => rng.int(-2, 2);
     card = {
       id,
-      name: genericName(rng, used),
+      name: genericFullName(rng, used),
       pos,
       rarity,
       att: Math.max(15, rating + shape.att + spread()),
@@ -62,7 +73,7 @@ export function makeGenericCard(rng, { id, pos, rating, rarity: given, used, nat
     const ovr = overall(card);
     const band = given ? null : BAND[rarity];
     if (!band || (ovr >= band[0] && ovr <= band[1])) break;
-    used?.delete(card.name);
+    used?.delete(card.name.split(' ').slice(-1)[0]);
   }
   return card;
 }
@@ -116,7 +127,7 @@ export function clubSquad(club, poolById, year = 0) {
     let n = hashId(`${c.id}:${gen}`) % SURNAMES.length;
     for (let i = 0; i < SURNAMES.length && used.has(SURNAMES[n]); i += 1) n = (n + 1) % SURNAMES.length;
     used.add(SURNAMES[n]);
-    c.name = SURNAMES[n];
+    c.name = fullName(FIRST_NAMES[hashId(`${c.id}:${gen}:f`) % FIRST_NAMES.length], SURNAMES[n]);
     c.id = `${c.id}-${gen}`;
   }
   squadCache.set(club.id, { key, squad });

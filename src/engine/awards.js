@@ -50,7 +50,7 @@ function totals(row) {
 // book: stats.season before it resets. matchesLeftOf(id) → number | null (null = never retires).
 export function decideAwards(book, entry, { year, matchesLeftOf = () => 0 }) {
   const titles = titlePoints(entry);
-  const cands = Object.entries(book.players).map(([id, row]) => ({ id, name: row.n, clubId: row.c, pos: row.p, ...totals(row) })).filter((p) => p.apps >= 10);
+  const cands = Object.entries(book.players).filter(([, row]) => !row.g).map(([id, row]) => ({ id, name: row.n, clubId: row.c, pos: row.p, ...totals(row) })).filter((p) => p.apps >= 10);
   const perf = (p) => ((p.rating - 6.5) * 6 + p.goals * 0.12 + p.motm * 0.35 + (p.pos === 'GK' ? p.cs * 0.3 : 0)) * (LEVEL_FACTOR[p.level] ?? 0.35);
   const score = (p) => perf(p) + (titles[p.clubId]?.v || 0);
   const pick = (list) => {

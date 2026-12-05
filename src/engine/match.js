@@ -17,6 +17,7 @@ import {
 } from './tactics.js';
 import { teamAttrs } from './attributes.js';
 import { pickLine, short } from './commentary.js';
+import { qualityRating } from './statsbook.js';
 
 export const SEGMENTS = 6;
 export const MAX_SUBS = 3;
@@ -680,6 +681,7 @@ function finalize(state) {
       if ((pos === 'GK' || pos === 'DEF') && conceded === 0 && minutes >= 45) r += pos === 'GK' ? 0.8 : 0.5;
       if (winner === side) r += 0.3;
       if (winner === 1 - side) r -= 0.2;
+      r += qualityRating(overall(p.card));
       r += (rng.next() - 0.5) * 0.6;
       p.rating = Math.round(clamp(r, 3, 10) * 10) / 10;
       p.minutes = minutes;

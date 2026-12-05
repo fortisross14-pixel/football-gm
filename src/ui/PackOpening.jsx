@@ -3,7 +3,7 @@ import { PlayerCard, CoachCard, MiniCard, PackArt, Flag } from './Card.jsx';
 import { Silhouette } from './Art.jsx';
 import { sfx, haptic } from './motion.js';
 import { overall, RARITIES } from '../engine/cards.js';
-import { pendingCard, duplicateOf, canMerge, isCoach, POOL_BY_ID, SQUAD_SIZE } from '../state/club.js';
+import { pendingCard, duplicateOf, canMerge, isCoach, POOL_BY_ID, SQUAD_SIZE, holderOf } from '../state/club.js';
 
 // Full-screen flow for every new card, in three phases:
 //   sealed  → the pack breathes; tap to open (it shakes and bursts)
@@ -101,6 +101,9 @@ export default function PackOpening({ state, onKeep, onMerge, onDiscard, onDisca
   }
 
   const dup = duplicateOf(state, card);
+  // Where he plays now: a rival club loses him if you keep him.
+  const from = holderOf(state, card.id);
+  const origin = from ? { club: from } : POOL_BY_ID[card.id] ? { text: 'Free agent' } : p.source === 'Academy intake' ? { text: 'From your academy' } : null;
   const coach = isCoach(card);
   const big = ['epic', 'legend'].includes(card.rarity);
   const sell = RARITIES[card.rarity]?.quickSell || 0;
@@ -124,6 +127,8 @@ export default function PackOpening({ state, onKeep, onMerge, onDiscard, onDisca
           {coach ? <CoachCard coach={card} role="new" /> : <PlayerCard card={card} colors={colors} />}
         </div>
       </div>
+
+      {!coach && origin && <p className="opening__from">{origin.club ? <>Signing from <b>{origin.club.name}</b></> : <b>{origin.text}</b>}</p>}
 
       {!choosing && (
         <div className="opening__actions">

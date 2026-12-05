@@ -1544,6 +1544,8 @@ html.reduce-motion .sealed, html.reduce-motion .flip, html.reduce-motion .pack__
 @keyframes rise-in { from { transform: translateY(12px); opacity: 0; } }
 html.reduce-motion .champions-screen .confetti { display: none; }
 @media (prefers-reduced-motion: reduce) { .champions-screen .confetti { display: none; } }
+.opening__from { margin: -6px 0 0; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #cfd3da; }
+.opening__from b { color: #fff; }
 /* Welcome gift at a new club (Career → Offers) */
 .offer__body .offer__gift { color: var(--text, var(--ink)); font-weight: 700; }
 .carry-gift { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 10px 12px; background: var(--paper); box-shadow: inset 4px 0 0 var(--yellow); }

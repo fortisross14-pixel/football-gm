@@ -254,7 +254,7 @@ test('the world has 47 full divisions of 10 and a big card pool', () => {
   }
   // The user's club starts with its named cards plus generic commons.
   assert.equal(s.squad.length, 12);
-  assert.ok(s.squad.filter((c) => c.generic).every((c) => c.rarity === 'common' && !c.name.includes(' ')));
+  assert.ok(s.squad.filter((c) => c.generic).every((c) => c.rarity === 'common' && c.name.split(' ').length === 2)); // v2.7: first name + surname
 });
 
 test('off-season: academies, signings and retirements keep one card per club', () => {

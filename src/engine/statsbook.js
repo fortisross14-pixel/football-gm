@@ -9,6 +9,10 @@
 // Rival clubs' generic outfield starters (row.g = 1) are in the season book only: they count
 // in this season's tables and awards, not in the all-time book or the career log.
 import { clubSquad } from './aiTeam.js';
+import { overall } from './cards.js';
+
+// A small rating edge for sheer quality (OVR 70 is neutral), shared with the match engine.
+export const qualityRating = (ovr) => Math.max(-0.4, Math.min(0.5, (ovr - 70) / 40));
 
 const APPS = 0; const GOALS = 1; const MOTM = 2; const CS = 3; const RSUM = 4;
 
@@ -46,7 +50,7 @@ export const coachKey = (world, clubId, userClubId) => (clubId === userClubId ? 
 // A quick-simmed game. goals: [{ side, playerId, name }] as season.quickResult returns them.
 // detail: optional real player lines for one side ({ side, lines: [{ id, name, pos, goals, rating, cs }] }).
 // Balancing sims switch the book off (globalThis.FOOTBALL_NO_STATS): it never changes results.
-export function recordGame(stats, { world, poolById, comp, homeId, awayId, score, goals = [], detail = null, userClubId = null, userName = 'You' }) {
+export function recordGame(stats, { world, poolById, comp, homeId, awayId, score, goals = [], detail = null, motmId = null, userClubId = null, userName = 'You' }) {
   if (!stats || globalThis.FOOTBALL_NO_STATS) return;
   const entries = [];
   [homeId, awayId].forEach((clubId, side) => {
@@ -57,16 +61,19 @@ export function recordGame(stats, { world, poolById, comp, homeId, awayId, score
       for (const l of detail.lines) entries.push({ ...l, clubId });
     } else {
       const club = world.clubs[clubId];
-      const generics = club?.formation ? clubSquad(club, poolById, world.year || 0).lineup.filter((c) => c.generic && c.pos !== 'GK') : [];
+      const generics = club?.formation ? clubSquad(club, poolById, world.year || 0).lineup.filter((c) => c.generic) : [];
       for (const card of [...(club?.keyPlayers || []).map((pid) => poolById[pid]), ...generics]) {
         if (!card) continue;
         const pid = card.id;
         const g = goals.filter((x) => x.side === side && x.playerId === pid).length;
-        const ovr = (card.att * 0.4 + card.def * 0.35 + card.phy * 0.25);
+        const a = goals.filter((x) => x.side === side && x.assistId === pid).length;
         const noise = ((hash(`${pid}:${homeId}:${awayId}:${score.join('-')}`) % 61) - 30) / 100;
         const cs = card.pos === 'GK' && against === 0;
-        const rating = 6.3 + g * 1.0 + (res === 'W' ? 0.4 : res === 'L' ? -0.3 : 0) + (ovr - 70) / 25 + noise
-          + (cs ? 0.7 : 0) + (card.pos === 'DEF' && against === 0 ? 0.3 : 0) - (card.pos === 'GK' ? against * 0.25 : 0);
+        // The match engine's rating (match.js finalize), so your players and theirs are judged alike:
+        // goals, assists, the result, clean sheets, goals conceded, and a little for sheer quality.
+        let rating = 6.2 + g * 1.0 + a * 0.6 + (res === 'W' ? 0.3 : res === 'L' ? -0.2 : 0) + qualityRating(overall(card)) + noise;
+        if (card.pos === 'GK') rating += 0.5 - against * 0.35 + (cs ? 0.8 : 0); // about two saves a game
+        if (card.pos === 'DEF') rating += (against === 0 ? 0.5 : 0) - against * 0.15;
         entries.push({ id: pid, name: card.name, pos: card.pos, clubId, goals: g, cs, rating: Math.max(3, Math.min(10, Math.round(rating * 10) / 10)), ...(card.generic ? { g: true } : {}) });
       }
     }
@@ -77,8 +84,9 @@ export function recordGame(stats, { world, poolById, comp, homeId, awayId, score
   // Your games carry the real man of the match; otherwise the best named player, if he stood out
   // (unnamed squad players play too, so a 6.9 doesn't win it).
   if (!entries.some((e) => e.motm)) {
-    const best = entries.reduce((b, e) => (!b || e.rating > b.rating ? e : b), null);
-    if (best && (best.rating >= 7.6 || detail)) best.motm = !detail;
+    // Every game has a man of the match: yours carry the real one (motmId when he is a rival).
+    const best = detail ? entries.find((e) => e.id === motmId) : entries.reduce((b, e) => (!b || e.rating > b.rating ? e : b), null);
+    if (best) best.motm = true;
   }
   for (const e of entries) for (const book of e.g ? [stats.season] : [stats.season, stats.all]) addPlayer(book, comp, e);
 }
