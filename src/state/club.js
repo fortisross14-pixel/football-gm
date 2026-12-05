@@ -57,6 +57,9 @@ const SQUAD_SHAPE = ['GK', 'GK', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID'
 
 export const POOLS = { player: PLAYER_CARDS, coach: COACH_CARDS };
 export const POOL_BY_ID = CARD_BY_ID;
+// A carded player (Uncommon and up): the only ones in all-time and history tables (v2.8).
+// Generic squad players, academy products and the few Common cards count for the season only.
+export const isCarded = (id) => !!CARD_BY_ID[id] && CARD_BY_ID[id].rarity !== 'common';
 const PLAYER_POOL = PLAYER_CARDS;
 export const PRIZES = [600, 380, 280, 210, 160, 120, 90, 60, 40, 20];
 export const START_DIVISION = 'esp-3';

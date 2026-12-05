@@ -3,6 +3,10 @@
 > Replaces the old management-sim design (`GAME_DESIGN_DOCUMENT.md`), which is kept for reference only.
 > Language: English. Platform: web (React + Vite), mobile-first.
 
+**Changes in v2.8 (all-time tables: carded players only)**
+
+- All-time and history tables (World → Stats "all-time", World legends, a competition's History records and best scoring seasons, a club's all-time scorers) list only carded players, Uncommon and up (`isCarded` in `src/state/club.js`). Generic squad players, academy products and Common cards still count in each season's tables and in your own club's stats.
+
 **Changes in v2.7 (fair awards, full names, where a card comes from)**
 
 - **One rating scale:** quick-simmed players are rated with the match engine's formula (goals, assists, result, clean sheets, goals conceded) plus a small quality edge (`qualityRating`, OVR 70 neutral) that the engine now uses too. Quick sims hand out assists.

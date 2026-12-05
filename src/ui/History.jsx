@@ -4,7 +4,7 @@ import {
 } from '../engine/history.js';
 import { DIVISIONS, DIVISION_BY_ID } from '../data/world/structure.js';
 import { CUP_NAME_FOR, SUPER_CUP_NAME_FOR, CONTINENTAL_NAME, CONTINENTAL2_NAME } from './names.js';
-import { POOL_BY_ID, seasonLeaders } from '../state/club.js';
+import { POOL_BY_ID, seasonLeaders, isCarded } from '../state/club.js';
 import { Segmented } from './Home.jsx';
 import Stats from './Stats.jsx';
 import CompHistory from './CompHistory.jsx';
@@ -104,9 +104,9 @@ export function Records({ state, archive, divId, initialScope = 'league' }) {
   const titles = useMemo(() => titleTable(archive, divIds).slice(0, 10), [archive, scope, divId]);
   const players = useMemo(() => {
     const list = divIds ? leagueLeaders(archive, divIds, nameOf) : playerLeaders(state.records, board, nameOf, 200);
-    return list.filter((p) => p[board] > 0).sort((a, b) => b[board] - a[board] || b.goals - a.goals).slice(0, 15);
+    return list.filter((p) => isCarded(p.id) && p[board] > 0).sort((a, b) => b[board] - a[board] || b.goals - a.goals).slice(0, 15);
   }, [archive, state.records, scope, divId, board]);
-  const best = useMemo(() => bestSeasons(archive, divIds, 8), [archive, scope, divId]);
+  const best = useMemo(() => bestSeasons(archive, divIds, 8, isCarded), [archive, scope, divId]);
   if (!archive.length) return <Empty />;
   const b = PLAYER_BOARDS.find((x) => x.key === board);
   return (
@@ -153,6 +153,7 @@ export function Records({ state, archive, divId, initialScope = 'league' }) {
           </ol>
         ) : <p className="hint">Nobody yet.</p>}
         {divIds && board === 'goals' && <p className="hint">League scope counts each season's top 8 scorers.</p>}
+        <p className="hint">All-time tables list carded players only (Uncommon and up). Squad and academy players count in each season's tables.</p>
       </section>
       <section>
         <h3 className="sub-title">Best scoring seasons</h3>

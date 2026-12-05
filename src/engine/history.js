@@ -182,12 +182,12 @@ export function playerLeaders(records, key, nameOf, limit = 15) {
 }
 
 // The single best league seasons ever (goals in one season).
-export function bestSeasons(archive, divIds = null, limit = 10) {
+export function bestSeasons(archive, divIds = null, limit = 10, only = null) {
   const out = [];
   for (const entry of archive) {
     for (const [divId, lg] of Object.entries(entry.leagues)) {
       if (divIds && !divIds.includes(divId)) continue;
-      for (const [id, clubId, goals, name] of lg.scorers.slice(0, 3)) out.push({ id, name: name || null, clubId, goals, year: entry.year, divId });
+      for (const [id, clubId, goals, name] of lg.scorers.filter((s) => !only || only(s[0])).slice(0, 3)) out.push({ id, name: name || null, clubId, goals, year: entry.year, divId });
     }
   }
   return out.sort((a, b) => b.goals - a.goals || a.year - b.year).slice(0, limit);

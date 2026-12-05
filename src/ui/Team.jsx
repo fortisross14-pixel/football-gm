@@ -9,7 +9,7 @@ import { PHILOSOPHIES, clubIdentity } from '../data/philosophies.js';
 import { overall } from '../engine/cards.js';
 import { attrs, ATTR_KEYS, ATTR_LABEL } from '../engine/attributes.js';
 import { skillOf } from '../data/skills.js';
-import { POOL_BY_ID } from '../state/club.js';
+import { POOL_BY_ID, isCarded } from '../state/club.js';
 import { Crest } from './Art.jsx';
 import { Flag } from './Card.jsx';
 import { clubVars } from './clubTheme.js';
@@ -218,7 +218,7 @@ function History({ state, club, hist }) {
     return list;
   }, [state, clubId]);
   const moves = useMemo(() => clubMoves(state, clubId).filter((m) => POOL_BY_ID[m.id] || state.careerNames?.[m.id]), [state.moves, clubId]);
-  const allTime = useMemo(() => Object.entries(state.records?.players || {})
+  const allTime = useMemo(() => Object.entries(state.records?.players || {}).filter(([id]) => isCarded(id))
     .filter(([, p]) => p.c?.[clubId])
     .map(([id, p]) => ({ ...recordRow(id, p, nameOf), here: p.c[clubId] }))
     .sort((a, b) => b.here - a.here)

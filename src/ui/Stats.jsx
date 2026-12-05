@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { playerBoard, coachBoard, emptyBook } from '../engine/statsbook.js';
+import { isCarded } from '../state/club.js';
 import { DIVISIONS, DIVISION_BY_ID } from '../data/world/structure.js';
 import { CONTINENT_NAME, CONTINENT2_NAME } from '../engine/competitions.js';
 import { Segmented } from './Home.jsx';
@@ -43,7 +44,7 @@ export default function Stats({ state, initialScope = 'all', memoKey = 'stats' }
   const [ckey, setCkey] = useSticky(`${memoKey}.ckey`, 'wins');
   const book = period === 'season' ? stats.season : period === 'last' ? (stats.lastSeason || emptyBook()) : stats.all;
   const filter = compFilter(scope);
-  const rows = useMemo(() => playerBoard(book, { filter, key, minApps: period === 'all' ? 15 : 5, limit: 25 }), [book, scope, key, period]);
+  const rows = useMemo(() => playerBoard(book, { filter, key, minApps: period === 'all' ? 15 : 5, limit: 25, only: period === 'all' ? isCarded : null }), [book, scope, key, period]);
   const crows = useMemo(() => coachBoard(book, { filter, key: ckey, minGames: period === 'all' ? 20 : 6, limit: 25 }), [book, scope, ckey, period]);
   const leagueOpts = DIVISIONS.filter((d) => d.level === 1 || d.id === state.club.divisionId);
   const k = PLAYER_KEYS.find((x) => x.id === key);

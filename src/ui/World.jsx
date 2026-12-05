@@ -3,7 +3,7 @@ import { gmRanking } from '../engine/gms.js';
 import { playerLeaders } from '../engine/history.js';
 import { titleRanking } from '../engine/titles.js';
 import { DIVISION_BY_ID, TOP_CLUBS } from '../data/world/structure.js';
-import { POOL_BY_ID } from '../state/club.js';
+import { POOL_BY_ID, isCarded } from '../state/club.js';
 import { Segmented } from './Home.jsx';
 import { Crest } from './Art.jsx';
 import { ClubLink, LeagueLink, PlayerLink, ManagerLink, useSticky } from './nav.jsx';
@@ -148,7 +148,7 @@ function Clubs({ state }) {
 }
 
 function Legends({ state }) {
-  const greats = useMemo(() => playerLeaders(state.records, 'goals', nameOf, 15), [state.records]);
+  const greats = useMemo(() => playerLeaders(state.records, 'goals', nameOf, 400).filter((p) => isCarded(p.id)).slice(0, 15), [state.records]);
   return (
     <>
       <section>

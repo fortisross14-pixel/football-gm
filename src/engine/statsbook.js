@@ -101,9 +101,11 @@ export function recordTitle(stats, key, name, clubId) {
 }
 
 // Leaderboards. filter(compKey) chooses competitions; key: goals | rating | motm | cs | apps.
-export function playerBoard(book, { filter = () => true, key = 'goals', minApps = 5, limit = 20 } = {}) {
+// only(id): keep just these players (all-time tables show carded players only).
+export function playerBoard(book, { filter = () => true, key = 'goals', minApps = 5, limit = 20, only = null } = {}) {
   const out = [];
   for (const [id, row] of Object.entries(book.players)) {
+    if (only && !only(id)) continue;
     let a = 0; let g = 0; let m = 0; let c = 0; let r = 0;
     for (const [comp, t] of Object.entries(row.s)) {
       if (!filter(comp)) continue;
