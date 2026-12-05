@@ -1515,6 +1515,41 @@ html.reduce-motion .sealed, html.reduce-motion .flip, html.reduce-motion .pack__
   .pack__shine { animation: none !important; }
 }
 
+/* ---------- Champions screen (a trophy won): confetti, the cup stamps in, rewards stagger ---------- */
+.champions-screen { justify-content: space-between; text-align: center; z-index: 70; background: radial-gradient(560px 460px at 50% 26%, color-mix(in srgb, var(--club, #1a2a8c) 55%, #10131c), var(--ink) 74%); }
+.champions-screen .confetti { position: fixed; z-index: 0; }
+.champions-screen .confetti i { animation-name: confetti-tall; }
+@keyframes confetti-tall { to { transform: translateY(105vh) rotate(var(--rot)); opacity: .25; } }
+.champions-screen__body { position: relative; z-index: 1; width: 100%; max-width: 448px; margin: auto 0; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.champions-screen__cup { font-size: clamp(48px, 10vh, 84px); line-height: 1; filter: drop-shadow(0 0 22px rgba(255, 212, 0, .55)); animation: stamp-in var(--t-impact) var(--ease-back) both; }
+.champions-screen__title { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: clamp(54px, 17vw, 84px); line-height: .95; letter-spacing: .02em; text-transform: uppercase; color: var(--yellow); text-shadow: 4px 4px 0 rgba(0, 0, 0, .55); animation: rise-in var(--t-reveal) var(--ease-out) .12s both; }
+.champions-screen__comp { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #fff; animation: rise-in var(--t-reveal) var(--ease-out) .2s both; }
+.champions-screen__club { display: flex; align-items: center; gap: 10px; animation: rise-in var(--t-reveal) var(--ease-out) .28s both; }
+.champions-screen__club b { font-family: var(--font-display); font-weight: 400; font-size: 26px; text-transform: uppercase; line-height: 1; }
+.champions-screen__rewards { width: 100%; margin-top: 8px; text-align: left; }
+.champions-screen__rewards .section-title { color: #fff; }
+.champions-screen__rewards ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.champions-screen__rewards li { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; background: rgba(255, 255, 255, .09); font-size: 14px; animation: row-in var(--t-move) var(--ease-out) both; }
+.champions-screen__rewards li:nth-child(1) { animation-delay: .4s; }
+.champions-screen__rewards li:nth-child(2) { animation-delay: .46s; }
+.champions-screen__rewards li:nth-child(3) { animation-delay: .52s; }
+.champions-screen__rewards li:nth-child(4) { animation-delay: .58s; }
+.champions-screen__rewards li:nth-child(n+5) { animation-delay: .64s; }
+.champions-screen__rewards li span { flex: 1; }
+.champions-screen__pack-art { flex: none !important; width: 31px; height: 41px; }
+.champions-screen__pack-art .pack { transform: scale(.5); transform-origin: top left; }
+.champions-screen__rewards li b { font-family: var(--font-display); font-weight: 400; font-size: 22px; color: var(--yellow); }
+.champions-screen__rewards .hint { color: #cfd3da; margin-top: 8px; }
+.champions-screen__cta { position: sticky; bottom: 0; z-index: 1; width: 100%; max-width: 448px; padding: 16px 0 6px; background: linear-gradient(transparent, var(--ink) 40%); }
+@keyframes rise-in { from { transform: translateY(12px); opacity: 0; } }
+html.reduce-motion .champions-screen .confetti { display: none; }
+@media (prefers-reduced-motion: reduce) { .champions-screen .confetti { display: none; } }
+/* Welcome gift at a new club (Career → Offers) */
+.offer__body .offer__gift { color: var(--text, var(--ink)); font-weight: 700; }
+.carry-gift { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 10px 12px; background: var(--paper); box-shadow: inset 4px 0 0 var(--yellow); }
+.carry-gift b { font-family: var(--font-display); font-weight: 400; font-size: 20px; text-transform: uppercase; }
+.carry-gift span { font-size: 12px; color: var(--muted); }
+
 /* ---------- Rarity (last, so it wins over each component's default) ---------- */
 .r-academy { --rc: var(--r-academy); --rc-t: #6b717b; --rc-ink: var(--ink); }
 .r-common { --rc: var(--r-common); --rc-t: var(--r-common); --rc-ink: #fff; }

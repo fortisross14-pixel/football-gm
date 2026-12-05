@@ -27,6 +27,7 @@ const BASE_CHANCES = 1.0; // per team per segment at equal midfield control
 const BASE_CONVERSION = 0.3;
 const CONTROL_EXPONENT = 1.1;
 const HOME_BONUS = 0.03;
+const EASE_OFF = [0.7, 0.5]; // chances kept when leading by 2, by 3 or more
 // Continental and world competitions (Continental Nights, Big Game apply).
 export const INTL = new Set(['continental', 'continental2', 'contsuper', 'cwc']);
 
@@ -465,6 +466,9 @@ export function playSegment(state) {
     const mine = tac(side);
     const theirs = tac(opp);
     lambda *= chanceMult(mine, theirs, attrsOf[side], attrsOf[opp]);
+    // A side two or more goals up takes its foot off: fewer routs, the result is rarely in doubt.
+    const lead = scoreAtStart[side] - scoreAtStart[opp];
+    if (lead >= 2 && !globalThis.NO_EASE) lambda *= lead >= 3 ? EASE_OFF[1] : EASE_OFF[0];
     if (them.mods.active.some((e) => e.type === 'gameManagement')) lambda *= 0.6;
     lambda *= Math.max(0.2, 1 - them.mods.sum('oppChances'));
 

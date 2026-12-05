@@ -4,8 +4,11 @@
 //   coaches[key] = { n: name, c: club, s: { [comp]: [played, won, drawn, lost] }, t: titles }
 // comp keys (engine/competitions.js): 'L:<divisionId>' league, 'C:<code>' domestic cup, 'S:<code>' super cup,
 // 'K:<conf>' continental, 'K2:<conf>' second continental trophy, 'KS:<conf>' continental super cup, 'W' Club World Cup.
-// AI games are quick-simmed: their named players get appearances, goals and a rating
+// AI games are quick-simmed: their players get appearances, goals and a rating
 // derived from the result; your games use the real match data.
+// Rival clubs' generic outfield starters (row.g = 1) are in the season book only: they count
+// in this season's tables and awards, not in the all-time book or the career log.
+import { clubSquad } from './aiTeam.js';
 
 const APPS = 0; const GOALS = 1; const MOTM = 2; const CS = 3; const RSUM = 4;
 
@@ -19,7 +22,7 @@ function hash(str) {
 }
 
 function addPlayer(book, comp, e) {
-  const row = book.players[e.id] || (book.players[e.id] = { n: e.name, c: e.clubId, p: e.pos, s: {} });
+  const row = book.players[e.id] || (book.players[e.id] = { n: e.name, c: e.clubId, p: e.pos, s: {}, ...(e.g ? { g: 1 } : {}) });
   row.c = e.clubId;
   const t = row.s[comp] || (row.s[comp] = [0, 0, 0, 0, 0]);
   t[APPS] += 1;
@@ -54,16 +57,17 @@ export function recordGame(stats, { world, poolById, comp, homeId, awayId, score
       for (const l of detail.lines) entries.push({ ...l, clubId });
     } else {
       const club = world.clubs[clubId];
-      for (const pid of club?.keyPlayers || []) {
-        const card = poolById[pid];
+      const generics = club?.formation ? clubSquad(club, poolById, world.year || 0).lineup.filter((c) => c.generic && c.pos !== 'GK') : [];
+      for (const card of [...(club?.keyPlayers || []).map((pid) => poolById[pid]), ...generics]) {
         if (!card) continue;
+        const pid = card.id;
         const g = goals.filter((x) => x.side === side && x.playerId === pid).length;
         const ovr = (card.att * 0.4 + card.def * 0.35 + card.phy * 0.25);
         const noise = ((hash(`${pid}:${homeId}:${awayId}:${score.join('-')}`) % 61) - 30) / 100;
         const cs = card.pos === 'GK' && against === 0;
         const rating = 6.3 + g * 1.0 + (res === 'W' ? 0.4 : res === 'L' ? -0.3 : 0) + (ovr - 70) / 25 + noise
           + (cs ? 0.7 : 0) + (card.pos === 'DEF' && against === 0 ? 0.3 : 0) - (card.pos === 'GK' ? against * 0.25 : 0);
-        entries.push({ id: pid, name: card.name, pos: card.pos, clubId, goals: g, cs, rating: Math.max(3, Math.min(10, Math.round(rating * 10) / 10)) });
+        entries.push({ id: pid, name: card.name, pos: card.pos, clubId, goals: g, cs, rating: Math.max(3, Math.min(10, Math.round(rating * 10) / 10)), ...(card.generic ? { g: true } : {}) });
       }
     }
     const key = coachKey(world, clubId, userClubId);
@@ -76,7 +80,7 @@ export function recordGame(stats, { world, poolById, comp, homeId, awayId, score
     const best = entries.reduce((b, e) => (!b || e.rating > b.rating ? e : b), null);
     if (best && (best.rating >= 7.6 || detail)) best.motm = !detail;
   }
-  for (const e of entries) for (const book of [stats.season, stats.all]) addPlayer(book, comp, e);
+  for (const e of entries) for (const book of e.g ? [stats.season] : [stats.season, stats.all]) addPlayer(book, comp, e);
 }
 
 // A coach won a trophy (league title, cup, continental, Club World Cup).

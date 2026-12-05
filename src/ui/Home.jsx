@@ -239,7 +239,7 @@ function StatusRow({ state, goTo }) {
 }
 
 // Club-colour confetti for titles and promotions (a short burst, then it rests).
-function Confetti({ colors }) {
+export function Confetti({ colors }) {
   const pieces = Array.from({ length: 22 }, (_, i) => ({
     x: `${(i * 37) % 100}%`, c: colors[i % colors.length], rot: `${(i % 2 ? 1 : -1) * (180 + i * 23)}deg`,
     dur: `${1.6 + (i % 5) * 0.25}s`, delay: `${(i % 7) * 0.08}s`,

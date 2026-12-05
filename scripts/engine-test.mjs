@@ -7,7 +7,7 @@ import {
 import { buildAiTeam } from '../src/engine/aiTeam.js';
 import { overall, rarityForOverall } from '../src/engine/cards.js';
 import { openPack, PACKS } from '../src/engine/packs.js';
-import { MATCHDAYS, standings, userFixture, aiTeamFor, clubById } from '../src/engine/season.js';
+import { MATCHDAYS, standings, userFixture, aiTeamFor, clubById, quickResult } from '../src/engine/season.js';
 import { OFFSEASON_IDS, OFFSEASON_CARDS, cardText, TIERS, SIGNING_TIERS } from '../src/data/offseason.js';
 import { PLAYER_POOL, COACH_POOL } from '../src/data/pool.js';
 import { skillOf, MAX_SKILLS } from '../src/data/skills.js';
@@ -35,7 +35,7 @@ import { seasonYear, yearLabel, FIRST_YEAR } from '../src/engine/years.js';
 import { historySentence } from '../src/state/chronicle.js';
 import {
   newClubState, buildUserTeam, matchRewards, applyMatch, buyPack, keepPending, mergePending, discardPending,
-  pendingCard, duplicateOf, nextUserGame, newSeason, closeSeason, toggleCurse, teamShape, shapeLabel, acceptOffer, carryOptions, starterOffers, discardCommons, buyMarketCard, useOffseasonCard, startNextSeason, POOLS, POOL_BY_ID, applyNationalMatch, simNationalGame, homeNation, takeNationalJob,
+  pendingCard, duplicateOf, nextUserGame, newSeason, closeSeason, toggleCurse, teamShape, shapeLabel, acceptOffer, carryOptions, signingPackFor, dismissCelebration, starterOffers, discardCommons, buyMarketCard, useOffseasonCard, startNextSeason, POOLS, POOL_BY_ID, applyNationalMatch, simNationalGame, homeNation, takeNationalJob,
   canUseOffseason, cardPlays, migrateClubState, effectiveCohesion, seasonMods, packShift, MARKET_EVERY, MARKET_SIZE,
   buyClubPack, openOwnedClubPack, pickClubCard, businessIncome,
   startConstruction, constructionOf, setTicketPrice, matchdayOf, capacityOf, starsOf, fansOf, signKit, signSponsorDeal, signTv, dealOffers, dealSigned, dealsPending, kitSales, designFee,
@@ -419,7 +419,19 @@ test('GM career: objective, review, offers and switching clubs with 2 cards', ()
   const star = s.squad.find((c) => POOL_BY_ID[c.id]);
   const carry = [`player:${star.id}`, opts.find((o) => o.kind === 'coach').key];
   const keptCoach = s.coaches.coach.name;
-  const moved = acceptOffer(s, offer.clubId, carry, 7);
+  s.inventory.boosts = { goldenChance: 2, ironWall: 1 };
+  s.coins = 4321;
+  assert.ok(!opts.some((o) => o.kind === 'boost'), 'boosts are not one of the 2 cards: they always come');
+  const signed = acceptOffer(s, offer.clubId, carry, 7);
+  // v2.6: a signing-on pack by the club's level opens at once; boosts move with you, money does not.
+  const gift = { 1: 'gold', 2: 'silver', 3: 'bronze' }[signed.club.level];
+  assert.equal(signed.pendingOpen.packId, gift, 'the welcome pack matches the club level');
+  assert.equal(signingPackFor(s, offer.clubId), gift);
+  assert.match(signed.pendingOpen.source, /^Welcome to /);
+  assert.deepEqual(signed.inventory.boosts, { goldenChance: 2, ironWall: 1 }, 'every boost card comes along');
+  assert.notEqual(signed.coins, 4321, 'the money stays at the old club');
+  assert.equal(startNextSeason(signed, 9).phase, 'offseason', 'open the welcome pack first');
+  const moved = resolve(signed);
   assert.equal(moved.club.id, offer.clubId);
   assert.ok(moved.squad.some((c) => c.id === star.id), 'carried player comes along');
   assert.equal(moved.coaches.coach.name, keptCoach, 'carried coach comes along');
@@ -682,7 +694,7 @@ test('careers: two seasons fold per player, moves are logged, club pages read th
   s = resolve(s);
   const star = s.squad.find((c) => POOL_BY_ID[c.id]);
   s.gm.offers = [{ clubId: 'sporting', required: 0, name: 'Sporting Gijón', division: 'x', level: 3 }];
-  s = acceptOffer(s, 'sporting', [`player:${star.id}`], 3);
+  s = resolve(acceptOffer(s, 'sporting', [`player:${star.id}`], 3));
   assert.deepEqual(playerMoves(s, star.id).at(-1), { year: 2, from: 'racing', to: 'sporting', type: 'c' });
   s = closeSeason(playFull(startNextSeason(s, 5)), 22);
   // Two seasons for the same player, the second at the new club.
@@ -1708,7 +1720,7 @@ test('v2.5 a club or a national team: switching both ways, 12 for the year, frie
   // Back to a club: the national job ends.
   const offer = s.gm.offers[0] || { clubId: Object.keys(s.world.clubs).find((id) => s.world.clubs[id].level === 3) };
   if (!s.gm.offers[0]) s.gm.offers = [{ ...offer, name: s.world.clubs[offer.clubId].name, division: 'x' }];
-  s = acceptOffer(s, offer.clubId, [], 11);
+  s = resolve(acceptOffer(s, offer.clubId, [], 11));
   assert.equal(s.mode, 'club');
   assert.equal(s.nationJob, null);
   assert.equal(s.nationPast.at(-1).code, 'HUN');
@@ -1716,5 +1728,41 @@ test('v2.5 a club or a national team: switching both ways, 12 for the year, frie
   // Your club's country: academy products carry it.
   assert.ok(homeNation(s));
 });
+test('v2.6 Champions screen: a cup win and a league title each queue a celebration with the rewards', () => {
+  // League: finishing first.
+  let s = fresh();
+  for (let md = 0; md < MATCHDAYS; md += 1) s = playMatchday(s, 7100 + md);
+  s.season.divisions['esp-3'].table.racing.pts = 999;
+  const closed = closeSeason(s, 4);
+  assert.equal(closed.celebration.title, s.club.division);
+  assert.equal(closed.celebration.league, true);
+  assert.ok(closed.celebration.coins > 0 && closed.celebration.packs.includes('gold'));
+  assert.equal(dismissCelebration(closed).celebration, null);
+  // Not champions: nothing to celebrate.
+  let t = fresh();
+  for (let md = 0; md < MATCHDAYS; md += 1) t = playMatchday(t, 7300 + md);
+  t.season.divisions['esp-3'].table.racing.pts = -5;
+  assert.equal(closeSeason(t, 4).celebration, null);
+});
+
+test('v2.6 scorer race: every quick-simmed goal has a scorer, generic players included', () => {
+  const s = fresh();
+  const rng = makeRng(99);
+  const ids = s.world.divisions['esp-3'].filter((id) => id !== s.club.id);
+  let goals = 0; let named = 0; const byPlayer = {};
+  for (let i = 0; i < 200; i += 1) {
+    const r = quickResult(s.world, ids[i % ids.length], ids[(i + 3) % ids.length], POOL_BY_ID, rng);
+    for (const g of r.goals) { goals += 1; if (g.playerId) { named += 1; byPlayer[g.playerId] = (byPlayer[g.playerId] || 0) + 1; } }
+  }
+  assert.equal(named, goals, 'no anonymous goals');
+  // The same generic player scores again and again: a real scorer race.
+  assert.ok(Math.max(...Object.values(byPlayer)) >= 12, `top scorer ${Math.max(...Object.values(byPlayer))}`);
+  // The opponent you meet fields the same players the tables credit.
+  const squad = aiTeamFor(s.world, ids[0], POOL_BY_ID, 5).players.map((c) => c.id);
+  const again = aiTeamFor(s.world, ids[0], POOL_BY_ID, 77).players.map((c) => c.id);
+  assert.deepEqual(squad, again);
+  assert.ok(Object.keys(byPlayer).some((id) => squad.includes(id)));
+});
+
 
 console.log(`\n${passed} tests passed`);

@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { RARITIES, TRAITS } from '../engine/cards.js';
 import { skillOf } from '../data/skills.js';
 import { emptyBook } from '../engine/statsbook.js';
+import { genericHolder } from '../engine/aiTeam.js';
 import { playerSeasons, playerMoves, clubSpells, careerTotals, MOVE_LABEL } from '../engine/careers.js';
 import { DIVISION_BY_ID } from '../data/world/structure.js';
 import { POOL_BY_ID, cardPopularity } from '../state/club.js';
@@ -28,6 +29,9 @@ export function resolvePlayer(state, id, fallbackName) {
   if (resting) return { card: hof?.card || pool || null, clubId: null, status: 'retired', label: `Retired · could return in ${resting} season${resting === 1 ? '' : 's'}`, name: nameFromBooks };
   if (hof) return { card: hof.card, clubId: null, status: 'retired', label: `Retired in ${yearLabel(hof.season ?? 1)} (Hall of Fame)` };
   if (pool) return { card: { ...pool }, clubId: null, status: 'free', label: 'Free agent' };
+  // A rival club's generic squad player (no card in the pool).
+  const squadPlayer = genericHolder(state.world, id, POOL_BY_ID);
+  if (squadPlayer) return { card: squadPlayer.card, clubId: squadPlayer.clubId, status: 'club', label: state.world.clubs[squadPlayer.clubId].name };
   const lastClub = state.stats?.all?.players?.[id]?.c;
   return { card: null, clubId: null, status: 'gone', label: lastClub ? `Last seen at ${state.world.clubs[lastClub]?.name || lastClub}` : 'No longer at a club', name: nameFromBooks || fallbackName || '?', pos: state.careerNames?.[id]?.[1] || state.stats?.all?.players?.[id]?.p };
 }

@@ -2,7 +2,8 @@
 // and promotion/relegation at the end.
 import { recordGame as recordStats } from './statsbook.js';
 import { makeRng } from './rng.js';
-import { buildAiTeam, pickSquad, squadStrength, fillerFor } from './aiTeam.js';
+import { buildAiTeam, squadStrength, clubSquad, hashId } from './aiTeam.js';
+import { FORMATIONS, slotFit } from './cards.js';
 import { DIVISIONS, DIVISION_BY_ID, DIVISION_SIZE } from '../data/world/structure.js';
 import { drawStartingSquads } from './transfers.js';
 
@@ -29,13 +30,11 @@ export function refreshStrengths(world, poolById) {
   for (const c of Object.values(world.clubs)) c.strength = clubStrength(c, poolById);
 }
 
-const hash = (str) => [...str].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const hash = hashId;
 
 // Strength = the starting 7's average OVR (named cards plus generic fillers).
 export function clubStrength(club, poolById) {
-  const named = club.keyPlayers.map((id) => poolById[id]).filter(Boolean);
-  const { lineup } = pickSquad(named, club.formation, fillerFor(club), makeRng(hash(club.id)), club.id);
-  return squadStrength(lineup, club.formation);
+  return squadStrength(clubSquad(club, poolById).lineup, club.formation);
 }
 
 export const clubById = (world, id) => world.clubs[id];
@@ -123,8 +122,36 @@ function record(div, homeId, awayId, score, goals) {
 }
 
 // Fast rating-based result for AI-vs-AI games, calibrated against the full engine:
-// about 3.3 goals per game, home side wins ~45% between equal teams.
+// about 3.6 goals per game, home side wins ~45% between equal teams.
 export const CURSE_LOSS = 0.6;
+const QUICK_GOALS = 1.8; // per side between equal teams (1.6 before v2.6; the full engine gives about 1.9)
+
+// Who scores a quick-simmed goal: the club's starting seven, weighted like the match engine
+// (a forward shoots most), so every goal has a scorer and rival strikers pile up goals
+// the way yours do. Two things make a scorer race:
+//   - the main man: each club's best finisher also takes the penalties and free kicks;
+//   - form: every player has a better or worse year in front of goal (fixed for the season).
+const SHOOTER_WEIGHT = { GK: 0, DEF: 0.4, MID: 1.4, FWD: 3 };
+const MAIN_MAN = 1.15;
+const FORM_SPREAD = 0.3;
+export function seasonForm(id, year) {
+  const u = (k) => (hashId(`${id}:${year}:${k}`) % 10007) / 10007;
+  return Math.exp(FORM_SPREAD * (u(1) + u(2) + u(3) - 1.5) * 2);
+}
+const shooterCache = new WeakMap();
+function shootersOf(world, club, poolById) {
+  const year = world.year || 0;
+  const { lineup } = clubSquad(club, poolById, year);
+  let list = shooterCache.get(lineup);
+  if (!list) {
+    const slots = FORMATIONS[club.formation];
+    list = lineup.map((card, i) => ({ card, w: SHOOTER_WEIGHT[slots[i].pos] * card.att * slotFit(card.pos, slots[i].pos) * seasonForm(card.id, year) })).filter((s) => s.w > 0);
+    const main = list.reduce((b, s) => (!b || s.w > b.w ? s : b), null);
+    if (main) main.w *= MAIN_MAN;
+    shooterCache.set(lineup, list);
+  }
+  return list;
+}
 
 // House rule (Menu → House rules): cursed clubs lose their Rare+ stars every summer and
 // play with a heavy handicap. The owner's request: "make Barcelona a bad team".
@@ -143,8 +170,8 @@ export function quickResult(world, homeId, awayId, poolById, rng, neutral = fals
   const a = world.clubs[awayId];
   const diff = (h.strength ?? h.rating) - (a.strength ?? a.rating);
   const home = neutral ? 0 : 0.07;
-  const lh = 1.6 * Math.exp(diff / 27 + home);
-  const la = 1.6 * Math.exp(-diff / 27 - home);
+  const lh = QUICK_GOALS * Math.exp(diff / 27 + home);
+  const la = QUICK_GOALS * Math.exp(-diff / 27 - home);
   const score = [rng.poisson(lh), rng.poisson(la)];
   // House rule: a cursed club loses at least half its games.
   for (const side of [0, 1]) {
@@ -156,12 +183,11 @@ export function quickResult(world, homeId, awayId, poolById, rng, neutral = fals
   }
   const goals = [];
   [h, a].forEach((club, side) => {
+    if (!score[side]) return;
+    const shooters = shootersOf(world, club, poolById);
     for (let i = 0; i < score[side]; i += 1) {
-      const keys = club.keyPlayers.map((id) => poolById[id]).filter((p) => p && p.pos !== 'GK');
-      if (keys.length && rng.next() < Math.min(0.7, 0.14 * keys.length)) {
-        const p = rng.weighted(keys, (c) => ({ FWD: 3, MID: 1.4, DEF: 0.4 }[c.pos] || 0) * c.att);
-        goals.push({ side, playerId: p.id, name: p.name });
-      } else goals.push({ side, playerId: null });
+      const s = shooters.length ? rng.weighted(shooters, (x) => x.w) : null;
+      goals.push(s ? { side, playerId: s.card.id, name: s.card.name } : { side, playerId: null });
     }
   });
   return { score, goals };
@@ -227,7 +253,7 @@ export function topScorers(season, divId, limit = 10) {
 export function aiTeamFor(world, clubId, poolById, seed) {
   const club = world.clubs[clubId];
   const keyPlayers = club.keyPlayers.map((id) => poolById[id]).filter(Boolean);
-  const team = buildAiTeam({ ...club, coach: { passive: club.passive }, keyPlayers }, seed ^ hash(clubId));
+  const team = buildAiTeam({ ...club, coach: { passive: club.passive }, keyPlayers, squad: clubSquad(club, poolById, world.year || 0) }, seed ^ hash(clubId));
   if (club.cursed) team.mods = { ...team.mods, all: (team.mods.all || 0) - 0.3 };
   return team;
 }

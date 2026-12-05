@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { RARITIES } from '../engine/cards.js';
-import { carryOptions, jobSecurity, SACK_LINE, LOOK_COST } from '../state/club.js';
+import { carryOptions, jobSecurity, SACK_LINE, LOOK_COST, signingPackFor } from '../state/club.js';
+import { PACKS } from '../engine/packs.js';
 import { standings } from '../engine/season.js';
 import { Crest } from './Art.jsx';
 import { ClubLink } from './nav.jsx';
@@ -86,7 +87,7 @@ export default function Career({ state, onAccept, onBack, onLook, onRead, onAcce
       {gm.sacked && (
         <section className="panel sacked">
           <b>You've been sacked.</b>
-          <p className="hint">{gm.securityEnd < SACK_LINE ? `Job security ended the season at ${gm.securityEnd}, under ${SACK_LINE}.` : 'Two missed objectives in a row with the owners already unhappy.'} Three clubs still want you{state.club.level === 1 ? ', one level lower' : ''}. Pick one to carry on; you can take 2 cards with you.</p>
+          <p className="hint">{gm.securityEnd < SACK_LINE ? `Job security ended the season at ${gm.securityEnd}, under ${SACK_LINE}.` : 'Two missed objectives in a row with the owners already unhappy.'} Three clubs still want you{state.club.level === 1 ? ', one level lower' : ''}. Pick one to carry on; you can take 2 cards and all your boosts with you.</p>
         </section>
       )}
 
@@ -137,6 +138,7 @@ export default function Career({ state, onAccept, onBack, onLook, onRead, onAcce
                     <div className="offer__body">
                       <ClubLink id={o.clubId}><b>{o.name}</b></ClubLink>
                       <span>{o.division} · strength {Math.round(club.strength)} · {club.keyPlayers.length} named players</span>
+                      <span className="offer__gift">🎁 Welcome gift: {PACKS[signingPackFor(state, o.clubId)].name}</span>
                     </div>
                     <button type="button" className="btn btn--small btn--primary" disabled={!!state.pendingOpen} onClick={() => setPicking(o)}>Accept</button>
                   </div>
@@ -188,7 +190,8 @@ function CarrySheet({ state, offer, onClose, onConfirm }) {
   const toggle = (key) => setChosen((c) => (c.includes(key) ? c.filter((k) => k !== key) : c.length < 2 ? [...c, key] : c));
   return (
     <Sheet title={`Move to ${offer.name}`} onClose={onClose}>
-      <p className="hint">Choose up to 2 cards to take with you. Everything else (other players, coaches, coins, packs, items and facilities) stays at {state.club.name}.</p>
+      <p className="carry-gift"><b>🎁 {PACKS[signingPackFor(state, offer.clubId)].name}</b><span>A welcome gift from {offer.name}, opened when you sign.</span></p>
+      <p className="hint">Your boost cards always come with you. Choose up to 2 more cards to take. Everything else (other players, coaches, coins, packs, items and facilities) stays at {state.club.name}.</p>
       <div className="carry-list">
         {opts.map((o) => (
           <button key={o.key} type="button" className={`carry${chosen.includes(o.key) ? ' is-selected' : ''}${o.rarity ? ` r-${o.rarity}` : ''}`} onClick={() => toggle(o.key)}>

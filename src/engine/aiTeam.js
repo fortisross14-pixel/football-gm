@@ -94,6 +94,45 @@ export function pickSquad(named, formation, fillerRating, rng, idPrefix) {
   return { lineup, bench };
 }
 
+// ---------------------------------------------------------------------------
+// The squad an AI club fields all season: its named cards plus generic players who keep the
+// same name and id from game to game, so their goals add up in the scorer tables like yours do.
+// A generic player holds his shirt for GENERIC_CAREER seasons, then a new one takes it.
+export const hashId = (str) => [...str].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+const GENERIC_CAREER = 7;
+const squadCache = new Map();
+const lastName = (c) => c.name.split(' ').slice(-1)[0];
+
+export function clubSquad(club, poolById, year = 0) {
+  const key = `${year}|${club.level}|${club.formation}|${(club.keyPlayers || []).join(',')}`;
+  const hit = squadCache.get(club.id);
+  if (hit && hit.key === key) return hit.squad;
+  const named = (club.keyPlayers || []).map((id) => poolById[id]).filter(Boolean);
+  const squad = pickSquad(named, club.formation, fillerFor(club), makeRng(hashId(club.id)), club.id);
+  const used = new Set(named.map(lastName));
+  for (const c of [...squad.lineup, ...squad.bench]) {
+    if (!c.generic) continue;
+    const gen = Math.floor((year + (hashId(c.id) % GENERIC_CAREER)) / GENERIC_CAREER);
+    let n = hashId(`${c.id}:${gen}`) % SURNAMES.length;
+    for (let i = 0; i < SURNAMES.length && used.has(SURNAMES[n]); i += 1) n = (n + 1) % SURNAMES.length;
+    used.add(SURNAMES[n]);
+    c.name = SURNAMES[n];
+    c.id = `${c.id}-${gen}`;
+  }
+  squadCache.set(club.id, { key, squad });
+  return squad;
+}
+
+// An AI generic player's id is '<clubId>-s<slot>-<generation>' (starters) or '-b<n>-' (bench).
+export function genericHolder(world, id, poolById) {
+  const m = /^(.+)-[sb]\d+-\d+$/.exec(id || '');
+  const club = m && world?.clubs?.[m[1]];
+  if (!club) return null;
+  const { lineup, bench } = clubSquad(club, poolById, world.year || 0);
+  const card = [...lineup, ...bench].find((c) => c.id === id);
+  return card ? { card, clubId: club.id } : null;
+}
+
 // Average OVR of the starting 7, adjusted for position fit. Drives the fast sim.
 export function squadStrength(lineup, formation) {
   const slots = FORMATIONS[formation];
@@ -105,7 +144,8 @@ export function buildAiTeam(club, seed = 7) {
   const rng = makeRng(seed);
   const formation = club.formation || '2-3-1';
   const filler = (club.level ? fillerFor(club) : null) ?? (club.rating ? Math.min(61, Math.max(55, club.rating - 10)) : 57);
-  const { lineup, bench } = pickSquad(club.keyPlayers || [], formation, filler, rng, club.id);
+  // club.squad: the club's season squad (clubSquad above); without it, generics are made on the spot.
+  const { lineup, bench } = club.squad || pickSquad(club.keyPlayers || [], formation, filler, rng, club.id);
   return {
     id: club.id,
     name: club.name,

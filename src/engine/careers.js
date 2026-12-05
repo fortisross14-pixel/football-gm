@@ -75,6 +75,7 @@ export function foldSeason(out, book, { year, awards = null, entry = null, known
   out.clubRecords = out.clubRecords || {};
   const masks = awardMasks(awards, entry);
   for (const [id, row] of Object.entries(book?.players || {})) {
+    if (row.g) continue; // rival clubs' generic players: this season's tables only
     const [apps, goals, motm, cs, rsum] = totals(row);
     if (!apps) continue;
     const list = out.careers[id] || (out.careers[id] = []);

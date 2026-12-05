@@ -3,6 +3,19 @@
 > Replaces the old management-sim design (`GAME_DESIGN_DOCUMENT.md`), which is kept for reference only.
 > Language: English. Platform: web (React + Vite), mobile-first.
 
+**Changes in v2.6 (signing pack, Champions screen, a real scorer race)**
+
+- **Signing pack:** accepting a job opens a welcome pack at once: Bronze (level-3 club), Silver (level 2), Gold (level 1, the giants included). `signingPackFor` in `src/state/club.js`.
+- **Boosts move with you:** every boost card goes to the new club; they are no longer one of the 2 carried cards. Coins still stay.
+- **Champions screen** (`src/ui/Champions.jsx`): a trophy sets `state.celebration` (title, coins, packs, fame, promotion); the screen shows before anything else and `dismissCelebration` clears it.
+- **Scorer race:** before, most quick-simmed goals had no scorer and rival clubs' generic players were never counted, so your striker led the table nearly every season (58 of 64 seasons in `career-sim`).
+  - `clubSquad` (`src/engine/aiTeam.js`): each AI club's squad for the season. Generic players keep id and name (`<club>-s<slot>-<generation>`, a new player every 7 seasons) in quick sims and in the matches you play against them.
+  - `quickResult` credits every goal to one of the starting seven with the match engine's weights (FWD 3, MID 1.4, DEF 0.4 × attack), × 1.15 for the club's main man and × a per-season form factor (spread 0.3).
+  - Quick sims average 1.8 goals a side between equal teams (1.6 before), in line with the full engine.
+  - Match engine: a side leading by 2 creates 70% of its chances, by 3 or more 50% (`EASE_OFF`), so your wins have fewer routs.
+  - Rival generics are in this season's stats book only (`row.g`): not in the all-time book or the career log.
+  - Result in `career-sim` (8 careers × 8 seasons): league top scorer in 17 of 64 seasons, league titles in 39.
+
 **Changes in v2.3 (off-season flow, jersey, sponsor and TV deals)**
 - **Off-season flow** (§6.5): six steps after the season closes, each revisitable: season review, season card, jersey, sponsor, TV, CEO meeting. The Transfer Market, cards and job offers stay open alongside.
 - **Jersey** (kit provider): base coins + a share of the shirt sales; renew or change maker, keep the line or order a new design; the season's shirt sales are revealed on signing. New Club → **Jersey** sub-tab.

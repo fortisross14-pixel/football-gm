@@ -8,7 +8,7 @@ import {
   startNextSeason, useOffseasonCard, seeMarket, POOL_BY_ID, nextUserGame, acceptOffer, discardCommons, lookForOffers, toggleCurse,
   setTicketPrice, signKit, signSponsorDeal, signTv, markOffseasonStep, dealsPending,
   pickSeasonCard, redrawSeasonCards,
-  buyClubPack, openOwnedClubPack, pickClubCard, applyNationalMatch, simNationalGame, takeNationalJob,
+  buyClubPack, openOwnedClubPack, pickClubCard, applyNationalMatch, simNationalGame, takeNationalJob, dismissCelebration,
 } from './state/club.js';
 import { Crest, BadgesContext } from './ui/Art.jsx';
 import { clubVars } from './ui/clubTheme.js';
@@ -19,6 +19,7 @@ import Match from './ui/Match.jsx';
 import Result from './ui/Result.jsx';
 import Competitions, { Competition } from './ui/Competitions.jsx';
 import PackOpening from './ui/PackOpening.jsx';
+import Champions from './ui/Champions.jsx';
 import ClubPackOpening from './ui/ClubPackOpening.jsx';
 import Club from './ui/Club.jsx';
 import OffseasonFlow from './ui/Offseason.jsx';
@@ -48,7 +49,7 @@ const TIPS = {
   world: 'The wider world: manager rankings, the strongest clubs, all-time records and the Hall of Fame.',
   club: 'Your club: what the owners want, the ten areas and their building works, money in and out, the kit, sponsor and TV deals, ticket prices and the trophy cabinet.',
   summer: 'The off-season, step by step: last season, your season card, then next season\'s jersey, sponsor and TV deals, and a meeting with the CEO. Signing a deal is final.',
-  career: 'Your reputation decides which clubs will hire you. Keep the owners and fans happy: if job security ends a season under 30, or you miss the objective twice, you are sacked.',
+  career: 'Your reputation decides which clubs will hire you. A new club welcomes you with a pack (Bronze, Silver or Gold by its level) and your boost cards move with you. Keep the owners and fans happy: if job security ends a season under 30, or you miss the objective twice, you are sacked.',
   opening: 'New card! Keep it (pick who it replaces), merge a duplicate for +1★, or discard it for coins.',
 };
 
@@ -215,6 +216,8 @@ function Game({ slot, initial, settings, setSettings, onExit }) {
 
   // A national team instead of a club: no Club or Cards tabs, Squad is the national squad.
   const national = state.mode === 'nation';
+  // A trophy just won: the Champions screen comes before anything else (never over a live match).
+  const celebrating = !!state.celebration && screen !== 'match';
   const tabs = national ? TABS.filter((t) => !['club', 'cards'].includes(t.id)) : TABS;
   const isTab = TABS.some((t) => t.id === screen) || ['club', 'career', 'team', 'player', 'manager', 'shop', 'comp', 'summer', 'nation'].includes(screen);
 
@@ -313,7 +316,7 @@ function Game({ slot, initial, settings, setSettings, onExit }) {
             onRead={(id) => setState((s) => markRead(s, id))}
             onAccept={(clubId, keys) => {
               setState((s) => acceptOffer(s, clubId, keys, randomSeed()));
-              setToast({ text: 'New club, new challenge. Your squad is ready.', tone: 'good' });
+              setToast({ text: 'New club, new challenge. Your boosts came with you.', tone: 'good' });
               setScreen('home');
             }}
             onAcceptNation={(code) => {
@@ -363,7 +366,9 @@ function Game({ slot, initial, settings, setSettings, onExit }) {
         </nav>
       )}
 
-      {state.pendingOpen && screen !== 'match' && (
+      {celebrating && <Champions state={state} onDone={() => setState((s) => dismissCelebration(s))} />}
+
+      {state.pendingOpen && !celebrating && screen !== 'match' && (
         <PackOpening
           state={state}
           onKeep={(opts) => setState((s) => keepPending(s, opts))}
@@ -374,7 +379,7 @@ function Game({ slot, initial, settings, setSettings, onExit }) {
         />
       )}
 
-      {state.pendingPick && !state.pendingOpen && screen !== 'match' && (
+      {state.pendingPick && !state.pendingOpen && !celebrating && screen !== 'match' && (
         <ClubPackOpening
           state={state}
           onPick={(i) => {
@@ -389,7 +394,7 @@ function Game({ slot, initial, settings, setSettings, onExit }) {
       {toast && <div className={`toast toast--${toast.tone}`} role="status">{toast.text}</div>}
 
       {isTab && tip(screen) && TIPS[screen] && <Tip text={TIPS[screen]} onClose={() => seeTip(screen)} />}
-      {state.pendingOpen && screen !== 'match' && tip('opening') && <Tip text={TIPS.opening} onClose={() => seeTip('opening')} top />}
+      {state.pendingOpen && !celebrating && screen !== 'match' && tip('opening') && <Tip text={TIPS.opening} onClose={() => seeTip('opening')} top />}
 
       {menuOpen && (
         <Sheet title="Menu" onClose={() => setMenuOpen(false)}>

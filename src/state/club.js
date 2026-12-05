@@ -216,6 +216,7 @@ export function newClubState(seed = 12345, { clubId = USER_CLUB.id, gmName = 'Yo
 // The season calendar: league matchdays plus cup, continental and Club World Cup rounds.
 
 export function newSeason(state, year, seed) {
+  state.world.year = year; // generic players' names and form are fixed per season (engine/aiTeam.js)
   const season = createSeason({ year, world: state.world, seed });
   season.slot = 0;
   season.comps = createCompetitions(state.world, state.qualification, seed + 5);
@@ -662,7 +663,12 @@ export function applyMatch(state, match, userSide, opponent, rewards, seed, game
           const pens = match.shootout ? [...match.shootout.score] : null;
           recordGame(next.season.comps, e, match.score, pens);
           recordStats(next.stats, { ...statsArgs, comp: compKey(e) });
-          awardTrophy(next, e);
+          const trophy = awardTrophy(next, e);
+          // The Champions screen: the trophy and everything it pays (ui/Champions.jsx).
+          if (trophy) next.celebration = {
+            title: trophy.competition, club: next.club.name, year: next.season.year, packs: [...trophy.packs],
+            coins: rewards.items.filter((i) => i.label === 'Trophy prize').reduce((t, i) => t + i.coins, 0), fame: trophy.fame ?? 1.5,
+          };
         } else {
           const r = quickKnockout(rng, next.world, e, quickResult, POOL_BY_ID);
           recordGame(next.season.comps, e, r.score, r.pens);
@@ -815,13 +821,17 @@ function awardTrophy(next, entry) {
   if (entry.comp === 'cont2' && won(comps.continental2[entry.key].winner)) trophy = { competition: CONTINENT2_NAME[entry.key], packs: ['gold'], fame: 1 };
   if (entry.comp === 'csuper' && won(comps.contSuper[entry.key].winner)) trophy = { competition: CONT_SUPER_NAME[entry.key], packs: ['gold'], fame: 0.75 };
   if (entry.comp === 'cwc' && won(comps.cwc.winner)) trophy = { competition: 'Club World Cup', packs: ['elite', 'elite'] };
-  if (!trophy) return;
+  if (!trophy) return null;
   next.trophies.push({ season: next.season.year, competition: trophy.competition, position: 1, champion: next.club.name });
   next.inventory.packs.push(...trophy.packs);
   for (const c of next.squad) addFame(c, trophy.fame ?? 1.5);
   next.season.userTrophies = [...(next.season.userTrophies || []), trophy.competition];
   pushInbox(next, 'title', `🏆 You won the ${trophy.competition}!`, `A night to remember for ${next.club.name}. Reward: ${trophy.packs.length} ${trophy.packs.join(' and ')} pack${trophy.packs.length > 1 ? 's' : ''} and a fame boost for the whole squad.`);
+  return trophy;
 }
+
+// The Champions screen has been seen.
+export const dismissCelebration = (state) => (state.celebration ? { ...state, celebration: null } : state);
 
 // Your club's country (a nation code): academy products play for it.
 export const homeNation = (state) => clubNation(state.club.id, DIVISION_BY_ID[state.club.divisionId]?.code);
@@ -1214,6 +1224,7 @@ export function closeSeason(state, seed) {
   next.inventory.packs.push(...packs);
   const champion = next.world.clubs[table[0].id];
   next.trophies.push({ season: next.season.year, competition: state.club.division, position, champion: champion.name });
+  next.celebration = position === 1 ? { title: state.club.division, club: state.club.name, year: state.season.year, league: true, packs: [...packs], coins: prize, fame: 1, promotedTo: promoted ? seasonSummary(state).upper?.name : null } : null;
   const { awards } = closeWorldInto(state, next, seed, { position });
   // Board review: objective, reputation, and job offers (or the sack).
   if (next.gm) {
@@ -1586,8 +1597,15 @@ export function carryOptions(state) {
   for (const item of state.inventory.offseason) opts.push({ key: `off:${item.uid}`, kind: 'offseason', label: OFFSEASON_CARDS[item.type].name, rarity: item.rarity });
   (state.inventory.clubPacks || []).forEach((p, i) => opts.push({ key: `cpack:${i}`, kind: 'pack', label: CLUB_PACKS[p].name, rarity: null }));
   for (const item of state.inventory.club || []) opts.push({ key: `club:${item.uid}`, kind: 'club', label: OFFSEASON_CARDS[item.type].name, rarity: item.rarity });
-  for (const [b, n] of Object.entries(state.inventory.boosts)) if (n > 0) opts.push({ key: `boost:${b}`, kind: 'boost', label: `${BOOSTS[b].name} boost`, rarity: null });
-  return opts;
+  return opts; // boost cards are the GM's own: all of them move with you
+}
+
+// The signing-on gift at a new club: a pack that opens the moment you sign. Bronze at a
+// third-level club, Silver at a second-level one, Gold in a top league (and at the giants).
+export const SIGNING_PACK = { 1: 'gold', 2: 'silver', 3: 'bronze' };
+export function signingPackFor(state, clubId) {
+  const club = state.world.clubs[clubId];
+  return SIGNING_PACK[DIVISION_BY_ID[club?.divisionId]?.level] || 'bronze';
 }
 
 export function acceptOffer(state, clubId, carryKeys = [], seed = 1) {
@@ -1639,13 +1657,12 @@ export function acceptOffer(state, clubId, carryKeys = [], seed = 1) {
   }
 
   // 4. Inventory: only what you carry.
-  const inventory = { boosts: {}, packs: [], offseason: [], club: [], clubPacks: [] };
+  const inventory = { boosts: { ...next.inventory.boosts }, packs: [], offseason: [], club: [], clubPacks: [] };
   for (const [kind, ref] of carried) {
     if (kind === 'pack') inventory.packs.push(next.inventory.packs[Number(ref)]);
     if (kind === 'cpack') inventory.clubPacks.push(next.inventory.clubPacks[Number(ref)]);
     if (kind === 'club') inventory.club.push(next.inventory.club.find((i) => i.uid === ref));
     if (kind === 'offseason') inventory.offseason.push(next.inventory.offseason.find((i) => i.uid === ref));
-    if (kind === 'boost') inventory.boosts[ref] = 1;
   }
 
   next.club = clubInfo({ id: newClub.id, name: newClub.name, short: newClub.short, colors: newClub.colors }, newClub.divisionId);
@@ -1685,10 +1702,16 @@ export function acceptOffer(state, clubId, carryKeys = [], seed = 1) {
   next.gm.outOfContract = false;
   next.gm.contract = newContract(year + 1, DIVISION_BY_ID[newClub.divisionId].level);
   pushInbox(next, 'career', `You sign for ${newClub.name}`, `A ${next.gm.contract.until - next.gm.contract.from + 1}-season contract, until the end of the ${seasonYear(next.gm.contract.until)} season.`);
+  pushInbox(next, 'career', `A welcome gift from ${newClub.name}`, `The owners hand you a ${PACKS[signingPackFor(next, clubId)].name} on your first day. Your boost cards came with you.`);
   // The CEO's welcome, with the objective for next season (set again when it starts).
   const objective = boardObjective(world, newClub.divisionId, clubId, userStrength(next));
   const ceo = ceoWelcome(next, newClub, objective, seasonYear(year + 1));
   pushInbox(next, 'board', ceo.title, ceo.body);
+  // The signing-on pack opens right away.
+  const gift = signingPackFor(next, clubId);
+  startOpening(next, gift, seed + 707);
+  next.pendingOpen.source = `Welcome to ${newClub.short || newClub.name} · ${PACKS[gift].name}`;
+  next.pendingOpen.welcome = newClub.name;
   return next;
 }
 
